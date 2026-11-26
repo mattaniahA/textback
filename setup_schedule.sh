@@ -11,6 +11,13 @@ PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 SCRIPT="$(pwd)/textback.py"
 PY="/usr/bin/python3"
 REAL_PY="$($PY -c 'import os,sys; print(os.path.realpath(sys.executable))')"
+# Framework Pythons (Apple's Command Line Tools, python.org) re-exec into an inner
+# Python.app at startup, and macOS checks Full Disk Access against that app.
+APP="$(cd "$(dirname "$REAL_PY")/.." 2>/dev/null && pwd)/Resources/Python.app"
+[ -d "$APP" ] && FDA_PATH="$APP" || FDA_PATH="$REAL_PY"
+# Launch that binary directly rather than the /usr/bin/python3 shim, so the process
+# macOS checks is exactly the one that was given Full Disk Access.
+[ -x "$APP/Contents/MacOS/Python" ] && RUN_PY="$APP/Contents/MacOS/Python" || RUN_PY="$REAL_PY"
 
 case "${1:-}" in
   install)
@@ -23,19 +30,20 @@ case "${1:-}" in
       PREV="$f"
     done
     mkdir -p "$HOME/.textback" "$HOME/Library/LaunchAgents"
-    sed -e "s#__PYTHON__#$PY#" -e "s#__SCRIPT__#$SCRIPT#" -e "s#__FLAGS__#$XML#" -e "s#__HOME__#$HOME#g" \
+    sed -e "s#__PYTHON__#$RUN_PY#" -e "s#__SCRIPT__#$SCRIPT#" -e "s#__FLAGS__#$XML#" -e "s#__HOME__#$HOME#g" \
       local.textback.plist > "$PLIST"
     launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
     launchctl bootstrap "gui/$(id -u)" "$PLIST"
     plutil -lint "$PLIST" >/dev/null
-    echo "Installed. Always running: $PY $SCRIPT serve ${FLAGS[*]}"
+    echo "Installed. Always running: $RUN_PY $SCRIPT serve ${FLAGS[*]}"
     echo "Bookmark the dashboard: http://127.0.0.1:$PORT/"
     echo "It rebuilds every hour, and within a minute of the Mac waking up."
     echo
     echo "One more step: give Full Disk Access to the Python that the job uses:"
-    echo "  $REAL_PY"
+    echo "  $FDA_PATH"
     echo "System Settings > Privacy & Security > Full Disk Access > + , then press"
-    echo "Cmd-Shift-G and paste that path. Then check the log:"
+    echo "Cmd-Shift-G, paste that path and click Open. Then restart the job and check the log:"
+    echo "  launchctl kickstart -k gui/$(id -u)/$LABEL"
     echo "  tail ~/.textback/textback.log"
     ;;
   uninstall)

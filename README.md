@@ -62,7 +62,7 @@ bash ~/textback/setup_schedule.sh install
 ```
 This keeps `textback.py serve --notify --phone` running in the background. It serves the dashboard at http://127.0.0.1:8765/ and rebuilds every hour while the Mac is awake. After sleep, it catches up within about a minute of waking. You get a notification only when someone new starts waiting, not every hour. Use `install --notify` for Mac only, with nothing written to iCloud. Use `install --notify --phone --port 9000` to pick another port.
 
-**Fiddly step:** a background job doesn't inherit Terminal's Full Disk Access. The installer prints the exact Python path to add under Full Disk Access (in the file picker, press Cmd-Shift-G and paste it). Then check:
+**Fiddly step:** a background job doesn't inherit Terminal's Full Disk Access. The installer prints the exact Python path to add under Full Disk Access (in the file picker, press Cmd-Shift-G and paste it). With Apple's Python that path is a `Python.app` inside the Command Line Tools, not `python3` itself: Python hands off to that app when it starts, and macOS checks access against the app. After adding it, restart the job with `launchctl kickstart -k gui/$(id -u)/local.textback`. Then check:
 ```
 bash ~/textback/setup_schedule.sh status
 ```
