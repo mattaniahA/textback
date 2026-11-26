@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Template. setup_schedule.sh fills in the paths; you can also edit by hand. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>local.textback</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__PYTHON__</string>
+    <string>__SCRIPT__</string>
+    <string>serve</string>
+    __FLAGS__
+  </array>
+  <!-- `serve` stays running: the dashboard at http://127.0.0.1:8765/ plus a rebuild
+       every hour, checked against the wall clock so it catches up within a minute of wake. -->
+  <key>RunAtLoad</key>
+  <true/>
+  <!-- Restart it if it crashes, but not after a clean stop. -->
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>LowPriorityIO</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>__HOME__/.textback/textback.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/.textback/textback.log</string>
+</dict>
+</plist>
