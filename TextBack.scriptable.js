@@ -13,7 +13,7 @@ const NOTIFY = true;          // pop-up when someone new is waiting
 const QUIET_START = 22;       // no pop-ups from 10 PM...
 const QUIET_END = 9;          // ...until 9 AM (they wait, they aren't dropped)
 const STALE_HOURS = 30;       // warn if the Mac hasn't updated in this long
-const MAX_ROWS = { small: 1, medium: 3, large: 8 };
+const MAX_ROWS = { small: 4, medium: 3, large: 8 };
 const KEEP_ACTION_DAYS = 14;  // the phone prunes its own queued actions after this
 
 // ---- files ----
@@ -161,6 +161,12 @@ const mute = Color.dynamic(new Color("#6e6e73"), new Color("#9a9a9f"));
 const accent = Color.dynamic(new Color("#b25e00"), new Color("#ffb04d"));
 const bg = Color.dynamic(new Color("#f6f5f2"), new Color("#1c1c1e"));
 
+// "3 weeks" -> "3w", "5 days" -> "5d", "2 hr" -> "2h", "10 min" -> "10m"
+function shortAge(s) {
+  const m = /^(\d+)\s*(\w)/.exec(s || "");
+  return m ? m[1] + m[2] : s;
+}
+
 function buildWidget() {
   const family = config.widgetFamily || "medium";
   const w = new ListWidget();
@@ -205,11 +211,12 @@ function buildWidget() {
   const head = w.addStack();
   head.centerAlignContent();
   const n = head.addText(String(count));
-  n.font = Font.boldRoundedSystemFont(family === "small" ? 34 : 26); n.textColor = ink;
+  n.font = Font.boldRoundedSystemFont(26); n.textColor = ink;
   head.addSpacer(6);
   const lbl = head.addText(count === 1 ? "person to\ntext back" : "people to\ntext back");
   lbl.font = Font.systemFont(11); lbl.textColor = mute; lbl.lineLimit = 2;
-  w.addSpacer(8);
+  const small = family === "small";
+  w.addSpacer(small ? 6 : 8);
 
   if (count === 0) {
     const t = w.addText("Nobody waiting. Nice.");
@@ -222,19 +229,20 @@ function buildWidget() {
     row.centerAlignContent();
     if (p.link && family !== "small") row.url = p.link; // tap a row to open that chat
     const name = row.addText(p.name);
-    name.font = Font.semiboldSystemFont(13); name.textColor = ink; name.lineLimit = 1;
+    name.font = Font.semiboldSystemFont(small ? 12 : 13); name.textColor = ink; name.lineLimit = 1;
     if (p.question) {
       row.addSpacer(4);
       const q = row.addText("?"); q.font = Font.boldSystemFont(12); q.textColor = accent;
     }
     row.addSpacer();
-    const age = row.addText(p.waiting);
-    age.font = Font.systemFont(12); age.textColor = mute;
+    // Short ages ("3w") so names get the room on the small widget.
+    const age = row.addText(small ? shortAge(p.waiting) : p.waiting);
+    age.font = Font.systemFont(small ? 11 : 12); age.textColor = mute;
     if (p.preview && family === "large") {
       const pv = w.addText(p.preview);
       pv.font = Font.systemFont(11); pv.textColor = mute; pv.lineLimit = 1;
     }
-    if (i < rows.length - 1) w.addSpacer(family === "large" ? 6 : 4);
+    if (i < rows.length - 1) w.addSpacer(family === "large" ? 6 : small ? 3 : 4);
   });
   // Widgets can't run code on tap, so the small one opens the list, where Done/Snooze live.
   if (family === "small") w.url = RUN_URL;

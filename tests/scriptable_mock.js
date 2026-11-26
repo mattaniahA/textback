@@ -211,6 +211,17 @@ const tests = {
     const out = await run({ icloudDir: ic, localDir: lo, config: { runsInWidget: true, widgetFamily: "small" } });
     assert.strictEqual(out.widget.url, "scriptable:///run/Text%20Back");
   },
+
+  async "small widget lists up to four names with short ages"() {
+    const ic = tmp(), lo = tmp();
+    const people = ["A", "B", "C", "D", "E"].map((n, i) =>
+      ({ key: "c00000000001" + i, name: n, last_rowid: i + 1, waiting: ["3 weeks", "5 days", "2 hr", "10 min", "1 day"][i] }));
+    writeSummary(ic, people);
+    const out = await run({ icloudDir: ic, localDir: lo, config: { runsInWidget: true, widgetFamily: "small" } });
+    for (const n of ["A", "B", "C", "D"]) assert.ok(out.widget.texts.includes(n), n);
+    assert.ok(!out.widget.texts.includes("E"));
+    for (const a of ["3w", "5d", "2h", "10m"]) assert.ok(out.widget.texts.includes(a), a);
+  },
 };
 
 async function selfTest() {
