@@ -35,7 +35,7 @@ alias textback="python3 ~/textback/textback.py"
 
 Once the background server is installed (section 3), bookmark **http://127.0.0.1:8765/**. That page is live, and its buttons save with one click. Without the server, run `textback serve` yourself, or open the static copy at `~/.textback/dashboard.html`.
 
-- **Been a while / This week / Today**: people waiting on you, longest wait first. "asked you something" marks chats with a question in them.
+- **Been a while / This week / Today**: people waiting on you, longest wait first. The wait counts from their most recent message, so it restarts each time they text. "asked you something" marks chats with a question in them.
 - **Probably wrapped up** (collapsed): their last message reads like a sign-off ("lol", "thanks", an emoji), or you reacted to it. Check now and then. It's a guess.
 - **Group chats** and **Not in your contacts** are collapsed. Verification codes, short codes and businesses are left out.
 - **Open** jumps to the chat in Messages. You do the typing.

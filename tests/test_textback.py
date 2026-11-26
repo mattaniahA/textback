@@ -122,6 +122,22 @@ class ScanAndCli(Base):
         self.assertEqual(len(alice), 1)
         self.assertEqual(alice[0]["count"], 1)
 
+    def test_wait_counts_from_their_latest_message(self):
+        items, _ = tb.scan_items(self.args())
+        by = {i["name"]: i for i in items}
+        now = tb.utcnow()
+        # Alice: "hey!" 4 days ago, the question 3 days ago -> 3 days, still 2 unanswered.
+        self.assertAlmostEqual((now - by["Alice Ng"]["waiting_since"]).total_seconds(), 3 * 86400, delta=120)
+        self.assertEqual(by["Alice Ng"]["count"], 2)
+        # Lena: lease question 50 days ago, "bump" 20 days ago -> 20 days, not 50.
+        self.assertAlmostEqual((now - by["Lena Ortiz"]["waiting_since"]).total_seconds(), 20 * 86400, delta=120)
+        # Uche's case: they texted again after weeks of quiet -> the clock restarts.
+        self.add_incoming("+19175550101", "new topic: are you free friday?")
+        items, _ = tb.scan_items(self.args())
+        alice = next(i for i in items if i["key"] == ALICE)
+        self.assertLess((tb.utcnow() - alice["waiting_since"]).total_seconds(), 120)
+        self.assertEqual(tb.human_age(tb.utcnow() - alice["waiting_since"]), "1 min")
+
     def test_visible_items_does_not_mutate_cached_scan(self):
         items, _ = tb.scan_items(self.args())
         alice = next(i for i in items if i["key"] == ALICE)

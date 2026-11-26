@@ -381,9 +381,7 @@ def hidden_reason(item, state, now):
         # They texted again after you marked it handled: count from there.
         newer = [(r, d) for r, d in item["unanswered"] if r > done_at]
         if newer:
-            item["waiting_since"] = apple_time(newer[0][1])
             item["count"] = len(newer)
-            item["before_window"] = False
     return None
 
 
@@ -603,7 +601,6 @@ def scan(db_path, contacts_dir, days, tmpdir):
         if last["from_me"]:
             continue
         unanswered = [m for m in msgs if not m["from_me"] and m["date"] > p["last_out"]]
-        first = unanswered[0] if unanswered else last
         preview = last["text"] or "[%s]" % last["kind"]
         handle = next((h for h in p["handles"] if not h.startswith("chat")), p["handles"][0] if p["handles"] else "")
 
@@ -628,20 +625,8 @@ def scan(db_path, contacts_dir, days, tmpdir):
             elif "?" not in preview and (norm in ACK_PHRASES or (not re.search(r"\w", preview) and len(preview) <= 6)):
                 category, reason = "wrapped", "Sounds like a sign-off"
 
-        first_date = first["date"]
-        before_window = False
-        if p["last_out"] < cutoff:
-            # They may have been waiting since before the lookback window: find the real start.
-            q = ("SELECT MIN(m.date) FROM message m JOIN chat_message_join cmj ON cmj.message_id = m.ROWID "
-                 "WHERE cmj.chat_id IN (%s) AND m.is_from_me = 0 AND m.date > ?" % ",".join("?" * len(p["chat_ids"])))
-            if "associated_message_type" in mcols:
-                q += " AND COALESCE(m.associated_message_type, 0) = 0"
-            if "item_type" in mcols:
-                q += " AND COALESCE(m.item_type, 0) = 0"
-            earliest = con.execute(q, p["chat_ids"] + [p["last_out"]]).fetchone()[0]
-            if earliest and earliest < first_date:
-                first_date, before_window = earliest, True
-        waited_since = apple_time(first_date)
+        # The clock restarts whenever they text: wait = time since their latest message.
+        waited_since = apple_time(last["date"])
         items.append({
             "key": p["key"], "name": p["name"], "handles": p["handles"], "handle": handle,
             "is_group": p["is_group"], "category": category, "reason": reason,
@@ -649,7 +634,7 @@ def scan(db_path, contacts_dir, days, tmpdir):
             "count": len(unanswered) or 1, "unread": last["is_read"] == 0,
             "last_at": apple_time(last["date"]), "waiting_since": waited_since,
             "unanswered": [(m["rowid"], m["date"]) for m in unanswered],
-            "before_window": before_window, "last_rowid": max(m["rowid"] for m in msgs),
+            "last_rowid": max(m["rowid"] for m in msgs),
         })
     con.close()
     items.sort(key=lambda i: i["waiting_since"])
@@ -677,7 +662,7 @@ def section_of(item, now):
 
 
 SECTIONS = [
-    ("older", "Been a while", "Waiting more than a week.", True),
+    ("older", "Been a while", "Their last message was more than a week ago.", True),
     ("week", "This week", "", True),
     ("today", "Today", "", True),
     ("wrapped", "Probably wrapped up", "Their last message reads like a sign-off, or you reacted to it.", False),
@@ -720,7 +705,7 @@ def build_html(items, hidden_count, now, script_path, days, contacts_loaded, tok
 <article class="card" data-search="{search}" data-key="{key}" data-rowid="{rowid}" data-name="{name}" data-owed="{owed}">
   <div class="av">{initial}</div>
   <div class="body">
-    <div class="top"><h3>{name}</h3><span class="age" title="Waiting since {since}">{age}</span></div>
+    <div class="top"><h3>{name}</h3><span class="age" title="Their last message: {since}">{age}</span></div>
     <p class="pv">{preview}</p>
     <div class="meta">{badges}</div>
   </div>
