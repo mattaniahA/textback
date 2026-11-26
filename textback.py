@@ -418,17 +418,21 @@ def read_phone_queue(phone_dir, log=print):
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
     except (OSError, ValueError) as e:
+        # EDEADLK ("Resource deadlock avoided") means iCloud is still downloading it.
         log("Couldn't read %s (%s); will retry." % (path, e))
-        return []
+        return None
     entries = data.get("actions") if isinstance(data, dict) else data
     return entries if isinstance(entries, list) else []
 
 
 def apply_phone_queue(state_path, phone_dir, now, log=print):
-    """Apply each phone action once (tracked by id). Returns how many were applied."""
+    """Apply each phone action once (tracked by id). Returns how many were applied,
+    or None if the file exists but couldn't be read yet."""
     if not phone_dir or not os.path.isdir(phone_dir):
         return 0
     entries = read_phone_queue(phone_dir, log)
+    if entries is None:
+        return None
 
     def fn(state):
         applied = 0
@@ -1039,6 +1043,7 @@ class App:
         self.cache = None  # (items, contacts_loaded, wall-clock time)
         self.undo = {}     # undo id -> (key, snapshot, expires)
         self.stop = threading.Event()
+        self.queue_mtime = None  # last-seen change time of the phone's action file
 
     def allowed_hosts(self):
         return {"127.0.0.1:%d" % self.port, "localhost:%d" % self.port}
@@ -1087,12 +1092,33 @@ class App:
             try:
                 if self.build_due():
                     self.build()
+                else:
+                    self.check_phone_queue()
             except PermissionError:
                 self.log(FDA_HELP)
             except Exception as e:  # keep the server alive; the next tick retries
                 self.log("Build failed: %r" % (e,))
             if self.stop.wait(60):
                 return
+
+    def check_phone_queue(self):
+        """Apply phone taps within a minute of iCloud delivering them, not just hourly.
+        Returns how many were applied."""
+        path = os.path.join(self.args.phone_dir, PHONE_ACTIONS)
+        try:
+            mtime = os.stat(path).st_mtime
+        except OSError:
+            return 0
+        if mtime == self.queue_mtime:
+            return 0
+        n = apply_phone_queue(self.args.state, self.args.phone_dir, utcnow(), self.log)
+        if n is None:
+            return 0  # iCloud still syncing it: leave it unseen so the next tick retries
+        self.queue_mtime = mtime
+        if n:
+            # Rewrite the dashboard file and phone summary so everything agrees.
+            self.build(notify=False, force_scan=False)
+        return n
 
     def refresh_outputs(self):
         """After a click, rewrite the phone summary and file dashboard so they agree."""

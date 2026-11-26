@@ -353,6 +353,26 @@ class Server(Base):
             threading.Event().wait(0.1)
         self.assertNotIn(ALICE, read(path))
 
+    def test_phone_taps_apply_on_the_next_tick(self):
+        path = os.path.join(self.phone, "textback-actions.json")
+        self.assertEqual(self.app.check_phone_queue(), 0)  # no file yet
+        with open(path, "w") as f:
+            json.dump({"version": 1, "actions": [{"id": "TAP1", "key": ALICE, "action": "done", "rowid": 2,
+                                                   "at": tb.utcnow().isoformat()}]}, f)
+        self.assertEqual(self.app.check_phone_queue(), 1)
+        self.assertEqual(self.state()["done"][ALICE], 2)
+        self.assertNotIn(ALICE, read(os.path.join(self.phone, "textback.json")))
+        self.assertEqual(self.app.check_phone_queue(), 0)  # unchanged file: nothing to do
+
+    def test_phone_queue_retries_while_icloud_is_syncing(self):
+        path = os.path.join(self.phone, "textback-actions.json")
+        with open(path, "w") as f:
+            json.dump({"actions": [{"id": "TAP2", "key": JAY, "action": "ignore", "at": tb.utcnow().isoformat()}]}, f)
+        with mock.patch.object(tb, "read_phone_queue", return_value=None):  # iCloud mid-download
+            self.assertEqual(self.app.check_phone_queue(), 0)
+        self.assertEqual(self.app.check_phone_queue(), 1)  # same file, next tick: applied
+        self.assertIn(JAY, self.state()["ignore"])
+
     def test_build_due_uses_wall_clock(self):
         tb.update_state(self.state_path, lambda s: s.__setitem__("last_build", tb.utcnow().isoformat()))
         self.assertFalse(self.app.build_due())
