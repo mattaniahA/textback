@@ -1,124 +1,175 @@
-# Text back
+# Text Back
 
-A small Mac tool that finds the iMessage and SMS chats where the last real message isn't yours, and shows them on a calm dashboard, oldest first. Optional: a live dashboard with one-click Done and Snooze, an hourly refresh, a Mac notification when someone new is waiting, and an iPhone widget with pop-up notifications.
+A Mac dashboard and iPhone widget that show who you still need to text back.
 
-It doesn't use the unread flag. A chat counts as waiting on you when its most recent real message came from the other person. Tapbacks, "Name changed" notices and unsent messages are skipped.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dashboard-dark.png">
+  <img src="docs/dashboard-light.png" width="640" alt="The Text Back dashboard: a list of people waiting on a reply, longest wait first, each with Open, Done, Snooze and Ignore buttons">
+</picture>
 
-It only reads. It works from a temporary copy of your Messages database and never sends, edits or marks anything.
+<sub>Everyone in this screenshot is made up.</sub>
 
-## What's in the folder
+The unread badge only helps until you open a message. Text Back ignores it and checks who spoke last: if the last real message in a chat is theirs, they're waiting on you. Tapbacks, "Name changed" notices and unsent messages don't count.
+
+- **Dashboard** on your Mac, longest wait first, with Open, Done, Snooze and Ignore buttons
+- **iPhone widget** for the home screen or lock screen
+- **Notifications** on both when someone new is waiting
+- **Read-only**: it never sends, edits or marks anything in Messages
+- **No accounts and no packages to install**: one Python file, one JavaScript file
+
+## What you need
+
+- A Mac signed in to Messages. I built this on macOS 15.
+- Python 3.9 or newer. The one that comes with Apple's Command Line Tools works.
+- For the widget: an iPhone on the same Apple ID, iCloud Drive, and the free [Scriptable](https://scriptable.app) app.
+
+The widget gets its data from the Mac, because iPhone apps can't read your Messages history. It won't work without a Mac.
+
+## Try it with fake data
+
+You can look around before giving it access to anything:
+
+```bash
+git clone https://github.com/mattaniahA/textback.git ~/textback
+cd ~/textback
+python3 tests/make_fake_db.py /tmp/textback-demo
+python3 textback.py serve --port 8766 --db /tmp/textback-demo/Messages/chat.db --contacts-dir /tmp/textback-demo/AB --state /tmp/textback-demo/state.json --out /tmp/textback-demo/dashboard.html --phone-dir /tmp/textback-demo
+```
+
+Open http://127.0.0.1:8766/ and click around. Press Ctrl-C to stop.
+
+## Set up the Mac
+
+**1. Give your terminal Full Disk Access.** macOS protects the Messages database. Go to **System Settings > Privacy & Security > Full Disk Access**, turn on your terminal app, then quit and reopen it.
+
+**2. Run it.**
+
+```bash
+python3 ~/textback/textback.py --open
+```
+
+If macOS offers to install developer tools, accept. If it asks about Contacts, allow it so you see names instead of numbers.
+
+**3. Keep it running (recommended).** The buttons on that first page only copy commands. To get one-click buttons, hourly updates and notifications, install the background server:
+
+```bash
+bash ~/textback/setup_schedule.sh install
+```
+
+Then bookmark http://127.0.0.1:8765/.
+
+This also writes the widget's file to iCloud Drive. If you don't want the widget, use `install --notify` instead and nothing goes to iCloud.
+
+**4. Give the background server Full Disk Access too.** It doesn't inherit your terminal's. The installer prints the exact path to add. In the Full Disk Access list, click **+**, press Cmd-Shift-G and paste it. Then restart the server and check it:
+
+```bash
+launchctl kickstart -k gui/$(id -u)/local.textback
+bash ~/textback/setup_schedule.sh status
+```
+
+> [!NOTE]
+> This gives access to that copy of Python, so any script it runs could read protected files. If that bothers you, skip steps 3 and 4 and run `textback.py serve` from your terminal when you want it.
+
+## Set up the iPhone widget
+
+1. Install **Scriptable** and open it once. Check that iCloud Drive is on for both devices.
+2. On the Mac, run `python3 ~/textback/textback.py --phone`. The background server does this by itself from then on.
+3. On the iPhone, open [`TextBack.scriptable.js`](TextBack.scriptable.js) and copy all of it. In Scriptable, tap **+**, paste, and name the script **Text Back**.
+4. Run it once. You should see your list.
+5. Add a Scriptable widget to your home screen or lock screen. Long-press it, choose **Edit Widget**, and set Script to **Text Back**.
+
+On the medium and large widgets, tapping a name opens that chat. The small one opens the list, where you can tap a name for Done, Snooze or Ignore. iOS doesn't let Scriptable widgets run code on a tap, so those buttons can't be on the widget itself.
+
+Notifications about one person have Done and Snooze buttons: long-press to see them. Nothing pops up between 10 PM and 9 AM.
+
+iOS decides when widgets refresh, often every 15 to 60 minutes. For a steadier rhythm, make a Shortcuts automation that runs the script at set times.
+
+### Make it yours
+
+The settings are at the top of `TextBack.scriptable.js`: quiet hours, notifications on or off, and how many names each size shows. The colors are just above `buildWidget()`, and the layout is inside it.
+
+## Using it
+
+| Button | What it does |
+|---|---|
+| **Open** | Opens the chat in Messages. You do the typing. |
+| **Done** | You handled it some other way. Hidden until they text again. |
+| **Snooze** | Hidden until tonight, for 3 days or for a week. |
+| **Ignore** | Hidden for good. |
+
+Chats that look finished ("lol", "thanks", or you reacted to their message) go in a collapsed **Probably wrapped up** section. Group chats and unknown numbers are collapsed too. Verification codes and businesses are left out.
+
+It all works from the terminal as well. Partial names are fine:
+
+```bash
+alias textback="python3 ~/textback/textback.py"   # add this to ~/.zshrc
+
+textback list
+textback done "Alice"
+textback snooze "Alice" 7
+textback ignore "Alice"
+textback unignore "Alice"
+```
+
+Use `--days 90` to look back further than the default 30 days, and `--help` for the rest.
+
+## Privacy
+
+- **Your messages stay on the Mac.** The script reads a temporary copy of the Messages database and makes no internet requests.
+- **The dashboard is only reachable from your Mac.** It listens on 127.0.0.1 and rejects requests from other websites.
+- **The widget's file goes through iCloud Drive.** It holds names, wait times, whether they asked a question, and a link to the chat, which contains their number or email. It has no message text unless you turn on `--phone-previews`.
+- **The dashboard page is saved to `~/.textback`,** including message previews. Your Done, Snooze and Ignore choices are there too.
+
+## How it works
+
+```mermaid
+flowchart LR
+  DB[(Messages and<br>Contacts)] -->|temporary copy| PY[textback.py]
+  PY --> WEB[Dashboard on<br>127.0.0.1]
+  PY -->|textback.json| IC[iCloud Drive]
+  IC --> W[Scriptable widget]
+  W -->|textback-actions.json| IC
+  IC -->|Done, Snooze, Ignore| PY
+```
+
+The phone and the Mac never write to the same file, so they can't overwrite each other. When you tap Done on the phone, it hides that person right away and adds the tap to its own file. The Mac applies it once iCloud delivers it.
 
 | File | What it is |
 |---|---|
-| `textback.py` | The scanner and dashboard builder (Python 3 standard library only) |
-| `setup_schedule.sh` | Installs or removes the always-on background server |
-| `local.textback.plist` | The launchd template that script fills in |
-| `TextBack.scriptable.js` | The iPhone widget, list and notifications, for the free Scriptable app |
-| `tests/` | Mock Messages/Contacts databases and tests (`python3 -m unittest discover tests`) |
+| `textback.py` | Scanner, dashboard and local server |
+| `TextBack.scriptable.js` | iPhone widget, list and notifications |
+| `setup_schedule.sh` | Installs or removes the background server |
+| `local.textback.plist` | Template the installer fills in |
+| `tests/` | Fake Messages and Contacts databases, and the tests |
 
-## 1. First run (5 minutes)
+Run the tests with the commands below. They only use fake data. The second one needs Node.
 
-1. Unzip `textback.zip` (or copy the files) to `~/textback`.
-2. Give your terminal app Full Disk Access, since macOS protects the Messages database: **System Settings > Privacy & Security > Full Disk Access**, turn on Terminal (or iTerm, Ghostty, etc.), then quit and reopen it.
-3. Run:
-   ```
-   python3 ~/textback/textback.py --open
-   ```
-   If macOS asks to install developer tools for `python3`, say yes. The first run may also ask for access to Contacts; allow it so you see names instead of numbers.
-
-Handy alias for `~/.zshrc`:
-```
-alias textback="python3 ~/textback/textback.py"
+```bash
+python3 -m unittest discover tests
+node tests/scriptable_mock.js
 ```
 
-## 2. Using the dashboard
+## Troubleshooting
 
-Once the background server is installed (section 3), bookmark **http://127.0.0.1:8765/**. That page is live, and its buttons save with one click. Without the server, run `textback serve` yourself, or open the static copy at `~/.textback/dashboard.html`.
+- **"macOS blocked access to your Messages database":** Full Disk Access is missing for whatever is running the script. For the background server, that's the Python path from step 4, not your terminal.
+- **Numbers instead of names:** allow access to Contacts. Phone numbers are matched on their last 10 digits, which suits US numbers, so some international ones may not match.
+- **The widget says "No data from your Mac yet":** run `textback.py --phone` on the Mac and give iCloud a minute.
+- **The widget shows an old update time:** the Mac is probably asleep. It catches up within about a minute of waking.
+- **The server stopped after you moved the folder:** run `setup_schedule.sh install` again from the new place.
 
-- **Been a while / This week / Today**: people waiting on you, longest wait first. The wait counts from their most recent message, so it restarts each time they text. "asked you something" marks chats with a question in them.
-- **Probably wrapped up** (collapsed): their last message reads like a sign-off ("lol", "thanks", an emoji), or you reacted to it. Check now and then. It's a guess.
-- **Group chats** and **Not in your contacts** are collapsed. Verification codes, short codes and businesses are left out.
-- **Open** jumps to the chat in Messages. You do the typing.
-- **Done** means you handled it some other way (a call, in person). It hides the chat until they text again.
-- **Snooze** hides it until tonight, for 3 days or for a week. **Ignore** hides it for good.
-- Each click shows a message at the bottom with **Undo** for a few seconds.
+To refresh a sleeping MacBook each morning, schedule a wake with `sudo pmset repeat wake MTWRFSU 08:55:00`. It replaces any repeating wake you already have. Undo it with `sudo pmset repeat cancel`.
 
-The page only listens on this Mac (127.0.0.1), and it rejects requests from other websites. On the static `dashboard.html` copy, the buttons can't save anything, so they copy a Terminal command instead. You can also type the commands yourself, and names match partially:
-```
-textback done "Alice"
-textback snooze "Alice" 7
-textback ignore "+19175550101"
-textback unignore "Alice"
-textback list          # the same list in the terminal
-textback serve         # the live dashboard, if the background server isn't installed
-```
+## Limits
 
-Options: `--days 90` looks back further (default 30). `--out PATH` puts the page somewhere else. Your done, snooze and ignore lists are in `~/.textback/state.json`.
+- It can't see replies you made elsewhere, like a call or WhatsApp. That's what **Done** is for.
+- "Asked you something" just looks for a question mark, and "Probably wrapped up" uses a short list of English sign-offs. Both get it wrong sometimes.
+- Apple doesn't document the Messages database, so a macOS update could break this.
 
-## 3. Always-on dashboard, hourly refresh and Mac notifications (recommended)
+## Uninstall
 
-```
-bash ~/textback/setup_schedule.sh install
-```
-This keeps `textback.py serve --notify --phone` running in the background. It serves the dashboard at http://127.0.0.1:8765/ and rebuilds every hour while the Mac is awake. After sleep, it catches up within about a minute of waking. You get a notification only when someone new starts waiting, not every hour. Use `install --notify` for Mac only, with nothing written to iCloud. Use `install --notify --phone --port 9000` to pick another port.
-
-**Fiddly step:** a background job doesn't inherit Terminal's Full Disk Access. The installer prints the exact Python path to add under Full Disk Access (in the file picker, press Cmd-Shift-G and paste it). With Apple's Python that path is a `Python.app` inside the Command Line Tools, not `python3` itself: Python hands off to that app when it starts, and macOS checks access against the app. After adding it, restart the job with `launchctl kickstart -k gui/$(id -u)/local.textback`. Then check:
-```
-bash ~/textback/setup_schedule.sh status
-```
-If the log says macOS blocked access, the Full Disk Access entry is the problem.
-
-Be aware that this gives Full Disk Access to that Python, so any Python script it runs could read protected files. If that bothers you, skip the job and run `textback` by hand.
-
-The first time a notification fires, macOS may ask you to allow notifications from Script Editor. That's what posts them.
-
-Remove the job with `bash ~/textback/setup_schedule.sh uninstall`.
-
-## 4. iPhone widget and pop-ups (optional)
-
-The iPhone can't read your Messages history, so the Mac stays the source. With `--phone` (on by default in the background server), the Mac writes a small `textback.json` to iCloud Drive's Scriptable folder, and a Scriptable widget reads it.
-
-**Privacy:** this file goes through iCloud, Apple's servers. By default it holds only names, how long each person has waited, whether they asked something, and the chat link. No message text. Add `--phone-previews` if you want one-line previews on the large widget. With Advanced Data Protection turned on, iCloud Drive is end-to-end encrypted. No other service is involved.
-
-Setup:
-1. Install **Scriptable** (free) on your iPhone and open it once. Make sure iCloud Drive is on for both devices. On the Mac, `~/Library/Mobile Documents/iCloud~dk~simonbs~Scriptable/Documents` should appear.
-2. Run `textback --phone` on the Mac once.
-3. In Scriptable, tap **+**, paste in `TextBack.scriptable.js` and name it **Text Back**. Run it: you get a tappable list.
-4. Add a Scriptable widget to the home screen (small, medium or large) or lock screen. Long-press it, choose **Edit Widget**, and set Script to **Text Back**. On medium and large widgets, tapping a name opens that chat. Tapping the small widget opens the list.
-
-**Done and Snooze from the phone:**
-- In the list, tap a name for Open chat, Done, Snooze (tonight, 3 days or 1 week) or Ignore.
-- A notification about one person has **Done** and **Snooze 3 days** buttons. Long-press it to see them. Scriptable opens for a moment to save the choice.
-- The phone hides that person right away. It also adds the tap to `textback-actions.json` in the same iCloud folder. The Mac applies it on its next run, or when it wakes up if the lid is closed.
-- Home screen widgets can't run code when tapped, so Done and Snooze aren't on the widget itself.
-
-**Pop-ups:** the script sends a notification when someone new shows up, never for the same person twice in a row. It holds them during quiet hours (10 PM to 9 AM, editable at the top of the script). iOS decides when widgets refresh, often every 15 to 60 minutes. For a steadier rhythm, add a Shortcuts automation: **Automation > Time of Day** (say 12 PM and 6 PM) **> Run Script: Text Back**, set to run without asking.
-
-If the Mac hasn't updated in over 30 hours, the widget says so, so you don't trust an old list.
-
-## 5. When the MacBook is closed
-
-A closed MacBook sleeps, and nothing runs while it sleeps. The server catches up within about a minute of the next wake. It also applies any Done or Snooze you tapped on the phone in the meantime. The phone already hides those people, so you won't see them come back. To make sure there's a fresh list each morning, schedule a daily wake (best when plugged in):
-```
-sudo pmset repeat wake MTWRFSU 08:55:00
-```
-Check with `pmset -g sched`, and undo with `sudo pmset repeat cancel`. macOS allows one repeating wake. On battery with the lid closed, the wake may be too short for iCloud to sync, so the phone could be a cycle behind.
-
-The fully reliable option is an always-on Mac (an old Mac mini, say) signed in to the same Apple ID with Messages on, running the same job.
-
-## Limits worth knowing
-
-- It can't see replies you made elsewhere, like a call, WhatsApp or in person. That's what **Done** is for.
-- "Asked you something" and "Probably wrapped up" are simple text guesses.
-- Contacts are matched on the last 10 digits of a phone number, which suits US numbers. Some international numbers may not match.
-- This was tested against a mock database built on the current macOS Messages schema, not on your real one. If the first run looks wrong (missing names, odd previews), send me the error or describe what you see.
-- Apple changes the Messages database now and then. A future macOS update could break parts of this.
-
-## Removing everything
-
-```
+```bash
 bash ~/textback/setup_schedule.sh uninstall
-sudo pmset repeat cancel           # if you set a wake
 rm -rf ~/.textback ~/textback
 ```
-Also remove the Full Disk Access entries you added, the Scriptable widget, and `textback.json` from iCloud Drive > Scriptable.
+
+Then remove the Full Disk Access entries you added, the script in Scriptable, and `textback.json` and `textback-actions.json` from the Scriptable folder in iCloud Drive.
