@@ -9,7 +9,9 @@ A Mac dashboard and iPhone widget that show who you still need to text back.
 
 <sub>Everyone in this screenshot is made up.</sub>
 
-The unread badge only helps until you open a message. Text Back ignores it and checks who spoke last: if the last real message in a chat is theirs, they're waiting on you. Tapbacks, "Name changed" notices and unsent messages don't count.
+Messages puts whatever came in last at the top. So a text from a friend gets pushed down by spam, group chats and everything else that came in that day, and once it's off the screen it's easy to forget. I kept losing track of people I meant to reply to.
+
+Text Back keeps that list for you. It looks for chats where the other person had the last word and puts whoever has been waiting longest at the top.
 
 - **Dashboard** on your Mac, longest wait first, with Open, Done, Snooze and Ignore buttons
 - **iPhone widget** for the home screen or lock screen
