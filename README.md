@@ -9,9 +9,9 @@ A Mac dashboard and iPhone widget that show who you still need to text back.
 
 <sub>Everyone in this screenshot is made up.</sub>
 
-Messages puts whatever came in last at the top. So a text from a friend gets pushed down by spam, group chats and everything else that came in that day, and once it's off the screen it's easy to forget. I kept losing track of people I meant to reply to.
+Messages sorts chats by most recent, so texts you meant to answer get pushed down by spam, group chats and whatever else came in that day. The unread badge doesn't help once you've opened the chat.
 
-Text Back keeps that list for you. It looks for chats where the other person had the last word and puts whoever has been waiting longest at the top.
+Text Back sorts by who's waiting on you instead. It reads a copy of your Messages database, finds the chats where the other person sent the last message, and lists them with the longest wait first.
 
 - **Dashboard** on your Mac, longest wait first, with Open, Done, Snooze and Ignore buttons
 - **iPhone widget** for the home screen or lock screen
@@ -175,3 +175,7 @@ rm -rf ~/.textback ~/textback
 ```
 
 Then remove the Full Disk Access entries you added, the script in Scriptable, and `textback.json` and `textback-actions.json` from the Scriptable folder in iCloud Drive.
+
+## License
+
+[MIT](LICENSE)
